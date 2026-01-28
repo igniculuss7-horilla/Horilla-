@@ -1,0 +1,114 @@
+"""
+attendance/sidebar.py
+"""
+
+from datetime import datetime
+
+from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
+
+from base.context_processors import enable_late_come_early_out_tracking
+
+MENU = _("Attendance")
+IMG_SRC = "images/ui/attendances.svg"
+
+
+SUBMENUS = [
+    {
+        "menu": _("Dashboard"),
+        "redirect": reverse("attendance-dashboard"),
+        "accessibility": "attendance.sidebar.dashboard_accessibility",
+    },
+    {
+        "menu": _("Attendances"),
+        "redirect": reverse("attendance-view"),
+        "accessibility": "attendance.sidebar.attendances_accessibility",
+    },
+    {
+        "menu": _("My Attendances"),
+        "redirect": reverse("request-attendance-view"),
+        "accessibility": "attendance.sidebar.my_attendances_accessibility",
+    },
+    {
+        "menu": _("Hour Account"),
+        "redirect": reverse("attendance-overtime-view"),
+        "accessibility": "attendance.sidebar.hour_account_accessibility",
+    },
+    {
+        "menu": _("Work Records"),
+        "redirect": reverse("work-records"),
+        "accessibility": "attendance.sidebar.work_record_accessibility",
+    },
+    {
+        "menu": _("Attendance Activities"),
+        "redirect": reverse("attendance-activity-view"),
+        "accessibility": "attendance.sidebar.attendances_accessibility",
+    },
+    {
+        "menu": _("Late Come Early Out"),
+        "redirect": reverse("late-come-early-out-view"),
+        "accessibility": "attendance.sidebar.tracking_accessibility",
+    },
+    # {
+    #     "menu": _("My Attendances"),
+    #     "redirect": reverse("view-my-attendance"),
+    # },
+]
+
+
+def attendances_accessibility(request, submenu, user_perms, *args, **kwargs):
+    """
+    Check if the user has permission to view attendance or is a reporting manager.
+    """
+    return request.user.has_perm("attendance.view_attendance")
+
+
+def hour_account_accessibility(request, submenu, user_perms, *args, **kwargs):
+    """
+    Modify the submenu redirect URL to include the current year as a query parameter.
+    """
+    if request.user.has_perm("attendance.view_attendance"):
+        submenu["redirect"] = submenu["redirect"] + f"?year={datetime.now().year}"
+        return True
+    return False
+
+
+def work_record_accessibility(request, submenu, user_perms, *args, **kwargs):
+    """
+    Check if the user has permission to view attendance or is a reporting manager.
+    """
+    return request.user.has_perm("attendance.view_attendance")
+
+
+def dashboard_accessibility(request, submenu, user_perms, *args, **kwargs):
+    """
+    Check if the user has permission to view attendance or is a reporting manager.
+    """
+    return request.user.has_perm("attendance.view_attendance")
+
+
+def tracking_accessibility(request, submenu, user_perms, *args, **kwargs):
+    """
+    Determine if late come/early out tracking is enabled.
+    """
+    tracking_enabled = enable_late_come_early_out_tracking(None).get("tracking")
+    if not tracking_enabled:
+        return False
+    return request.user.has_perm("attendance.view_attendance")
+
+
+def my_attendances_accessibility(request, submenu, user_perms, *args, **kwargs):
+    """
+    Show 'My Attendances' to regular employees (users with an Employee
+    profile) and to users who have the attendance view permission
+    (admins / users with that permission).
+    """
+    try:
+        # Admins or users with attendance.view_attendance should see it
+        if request.user.has_perm("attendance.view_attendance"):
+            return True
+        # Regular employees should also see their own attendances
+        user_employee = getattr(request.user, "employee_get", None)
+        return bool(user_employee)
+    except Exception:
+        return False
